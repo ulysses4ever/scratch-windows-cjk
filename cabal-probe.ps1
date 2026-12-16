@@ -33,9 +33,10 @@ Push-Location (Join-Path $root 'proj')
 foreach ($pair in @(@('wrapper', "$bin\ghc.exe"), @('versioned', "$bin\ghc-$ver.exe"))) {
   $label = $pair[0]; $w = $pair[1]
   Write-Host "=== cabal build with the $label ($w)"
-  cabal build all -w $w --store-dir (Join-Path $root "store-$label") --builddir (Join-Path $root "dist-$label") 2>&1 | Select-Object -Last 12 | ForEach-Object { Write-Host "    $_" }
+  cabal --store-dir (Join-Path $root "store-$label") build all -w $w --builddir (Join-Path $root "dist-$label") 2>&1 | Select-Object -Last 12 | ForEach-Object { Write-Host "    $_" }
   Write-Host "  build exit=$LASTEXITCODE"
-  $out = cabal list-bin p-exe -w $w --store-dir (Join-Path $root "store-$label") --builddir (Join-Path $root "dist-$label") 2>$null
+  $out = cabal --store-dir (Join-Path $root "store-$label") list-bin p-exe -w $w --builddir (Join-Path $root "dist-$label") 2>$null
   if ($out -and (Test-Path -LiteralPath $out)) { Write-Host "  running it: $(& $out)" } else { Write-Host "  no executable" }
 }
 Pop-Location
+exit 0

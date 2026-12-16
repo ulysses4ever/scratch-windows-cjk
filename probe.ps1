@@ -72,3 +72,4 @@ foreach ($g in @((Join-Path $ghcBin 'ghc.exe'), (Join-Path $ghcBin "ghc-$ver.exe
   Write-Host ("  {0} -c on the module: exit={1} object={2}" -f (Split-Path -Leaf $g), $LASTEXITCODE, (Test-Path -LiteralPath (Join-Path $dir 'M.o')))
   Remove-Item -ErrorAction SilentlyContinue -LiteralPath (Join-Path $dir 'M.o'), (Join-Path $dir 'M.hi')
 }
+exit 0

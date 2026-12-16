@@ -56,3 +56,19 @@ function Probe($name, $suffix) {
 
 Probe 'latin1' $lat
 Probe 'cjk' $cjk
+
+# Run 3: is it GHC's unversioned wrapper, and does ghc.exe do the same?
+Write-Host "=== wrappers"
+Get-ChildItem $shimDir -Filter 'ghc-pkg.shim' | ForEach-Object { Write-Host "  $($_.Name): $((Get-Content $_.FullName) -join ' | ')" }
+Get-ChildItem $shimDir -Filter 'ghc.shim' | ForEach-Object { Write-Host "  $($_.Name): $((Get-Content $_.FullName) -join ' | ')" }
+Get-ChildItem $ghcBin -Filter '*.exe' | ForEach-Object { Write-Host "  $($_.Name) $($_.Length) bytes" }
+$dir = Join-Path $base "probe-wrap-$cjk"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$wrapper = Join-Path $ghcBin 'ghc-pkg.exe'
+Init $wrapper "GHC bin ghc-pkg.exe (unversioned), absolute path" (Join-Path $dir 'wrapper-abs.db') (Join-Path $dir 'wrapper-abs.db')
+Set-Content -Path (Join-Path $dir 'M.hs') -Value 'module M where'
+foreach ($g in @((Join-Path $ghcBin 'ghc.exe'), (Join-Path $ghcBin "ghc-$ver.exe"))) {
+  & $g -c (Join-Path $dir 'M.hs') 2>&1 | ForEach-Object { Write-Host "    $_" }
+  Write-Host ("  {0} -c on the module: exit={1} object={2}" -f (Split-Path -Leaf $g), $LASTEXITCODE, (Test-Path -LiteralPath (Join-Path $dir 'M.o')))
+  Remove-Item -ErrorAction SilentlyContinue -LiteralPath (Join-Path $dir 'M.o'), (Join-Path $dir 'M.hi')
+}

@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ghc: ['9.8.4', '9.14.1']
+        ghc: ['9.4.8', '9.8.4', '9.14.1']
     runs-on: windows-latest
     defaults:
       run:
@@ -26,3 +26,5 @@ jobs:
         run: ghc -O0 -o args.exe Args.hs
       - name: Probe
         run: ./probe.ps1
+      - name: Cabal build in a CJK directory
+        run: ./cabal-probe.ps1

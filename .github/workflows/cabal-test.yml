@@ -42,7 +42,7 @@ jobs:
           $dir = 'cabal-testsuite\PackageTests\NewBuild\UnicodeProjectDir'
           foreach ($t in @('cabal.test.hs', 'wrapper.test.hs')) {
             Write-Host "=== $t"
-            & $runner --builddir="$PWD\dist-newstyle" --with-cabal="$cabal" "$dir\$t" *>&1 | Select-String -Pattern 'Using GHC|build directory inside|Linking|rror|does not exist|\?\?|^OK|FAIL' | ForEach-Object { Write-Host "    $_" }
+            & $runner --builddir="$PWD\dist-newstyle" --with-cabal="$cabal" "$dir\$t" *>&1 | Select-Object -Last 60 | ForEach-Object { Write-Host "    $_" }
             Write-Host "  $t exit=$LASTEXITCODE"
           }
           exit 0

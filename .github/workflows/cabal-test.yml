@@ -1,0 +1,48 @@
+name: cabal-test
+on:
+  push:
+    paths: ['cabal-test/**', '.github/workflows/cabal-test.yml']
+  workflow_dispatch:
+jobs:
+  cabal-test:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: scratch
+      - uses: actions/checkout@v4
+        with:
+          repository: haskell/cabal
+          path: cabal
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: latest
+      - name: Add the test, and a control copy that always uses the wrapper
+        run: |
+          $dest = 'cabal\cabal-testsuite\PackageTests\NewBuild\UnicodeProjectDir'
+          Copy-Item -Recurse scratch\cabal-test\UnicodeProjectDir $dest
+          (Get-Content "$dest\cabal.test.hs" -Encoding utf8) -replace '\| isWindows ->', '| False ->' | Set-Content "$dest\wrapper.test.hs" -Encoding utf8
+          git -C cabal add cabal-testsuite
+          git -C cabal log -1 --format='cabal master %h %s'
+      - name: Build cabal and the test runner
+        working-directory: cabal
+        run: |
+          cabal update
+          cabal build -j cabal-install:exe:cabal cabal-testsuite:exe:cabal-tests
+      - name: Run the test
+        working-directory: cabal
+        run: |
+          $cabal = (cabal list-bin cabal-install:exe:cabal).Trim()
+          $runner = (cabal list-bin cabal-testsuite:exe:cabal-tests).Trim()
+          $dir = 'cabal-testsuite\PackageTests\NewBuild\UnicodeProjectDir'
+          foreach ($t in @('cabal.test.hs', 'wrapper.test.hs')) {
+            Write-Host "=== $t"
+            & $runner --builddir="$PWD\dist-newstyle" --with-cabal="$cabal" "$dir\$t" *>&1 | Select-String -Pattern 'Using GHC|build directory inside|Linking|rror|does not exist|\?\?|^OK|FAIL' | ForEach-Object { Write-Host "    $_" }
+            Write-Host "  $t exit=$LASTEXITCODE"
+          }
+          exit 0

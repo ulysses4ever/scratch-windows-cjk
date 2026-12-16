@@ -6,6 +6,7 @@ import Distribution.Simple.Compiler (compilerProperties, compilerVersion)
 import Distribution.Simple.Utils (copyDirectoryRecursive)
 import Distribution.Verbosity (defaultVerbosityHandles, mkVerbosity, silent)
 import System.Directory (doesFileExist)
+import System.IO (hSetEncoding, stderr, stdout, utf8)
 
 -- | On Windows, GHC's bin\ghc.exe is a wrapper that turns characters outside
 -- the ANSI code page into '?' (#12764); the program it wraps doesn't.
@@ -21,14 +22,17 @@ ghcForUnicodePaths = do
       return (if exists then versioned libdir else testCompilerPath env)
     _ -> return (testCompilerPath env)
 
-main = cabalTest . recordMode DoNotRecord $ do
-  env <- getTestEnv
-  ghc <- ghcForUnicodePaths
-  liftIO $ putStrLn ("Using GHC at " ++ ghc)
-  let dir = testCurrentDir env </> "proj-文档"
-  liftIO $ copyDirectoryRecursive (mkVerbosity defaultVerbosityHandles silent) (testCurrentDir env </> "proj") dir
-  withDirectory "proj-文档" $
-    cabal "v2-build" ["-w", ghc, "--builddir", dir </> "dist", "all"]
-  liftIO $ do
-    built <- doesFileExist (dir </> "dist" </> "cache" </> "plan.json")
-    putStrLn ("build directory inside proj-文档: " ++ show built)
+main = do
+  hSetEncoding stdout utf8
+  hSetEncoding stderr utf8
+  cabalTest . recordMode DoNotRecord $ do
+    env <- getTestEnv
+    ghc <- ghcForUnicodePaths
+    liftIO $ putStrLn ("Using GHC at " ++ ghc)
+    let dir = testCurrentDir env </> "proj-文档"
+    liftIO $ copyDirectoryRecursive (mkVerbosity defaultVerbosityHandles silent) (testCurrentDir env </> "proj") dir
+    withDirectory "proj-文档" $
+      cabal "v2-build" ["-w", ghc, "--builddir", dir </> "dist", "all"]
+    liftIO $ do
+      built <- doesFileExist (dir </> "dist" </> "cache" </> "plan.json")
+      putStrLn ("build directory inside proj-文档: " ++ show built)

@@ -6,10 +6,25 @@ $lat = [string][char]0x00E9                  # é
 $base = $env:RUNNER_TEMP
 
 $shim = (Get-Command ghc-pkg).Source
-$libdir = (ghc --print-libdir).Trim()
-$real = Get-ChildItem -Path (Join-Path (Split-Path (Split-Path $libdir)) 'bin') -Filter 'ghc-pkg*.exe' | Select-Object -First 1 -ExpandProperty FullName
-Write-Host "ghc-pkg on PATH: $shim ($((Get-Item $shim).Length) bytes)"
-Write-Host "ghc-pkg in GHC's bin: $real ($((Get-Item $real).Length) bytes)"
+$shimDir = Split-Path $shim
+$ver = (ghc --numeric-version).Trim()
+$ghcBin = (ghcup whereis --directory ghc $ver).Trim()
+Write-Host "ghcup's bin ($shimDir):"
+Get-ChildItem $shimDir -Filter 'ghc-pkg*' | ForEach-Object { Write-Host "  $($_.Name) $($_.Length) bytes" }
+Get-ChildItem $shimDir -Filter '*.shim' | Select-Object -First 3 | ForEach-Object { Write-Host "  $($_.Name): $((Get-Content $_.FullName) -join ' | ')" }
+Write-Host "GHC's bin ($ghcBin):"
+Get-ChildItem $ghcBin -Filter 'ghc-pkg*' | ForEach-Object { Write-Host "  $($_.Name) $($_.Length) bytes" }
+$real = Get-ChildItem $ghcBin -Filter 'ghc-pkg*.exe' | Sort-Object Length -Descending | Select-Object -First 1 -ExpandProperty FullName
+Write-Host "real ghc-pkg: $real"
+
+# The argument printer behind a copy of the same shim, if the shim is the
+# scoop-style kind that reads <name>.shim next to it.
+$argsShim = $null
+if (Test-Path (Join-Path $shimDir 'ghc-pkg.shim')) {
+  $argsShim = Join-Path $PWD 'args-shim.exe'
+  Copy-Item $shim $argsShim
+  Set-Content -Path (Join-Path $PWD 'args-shim.shim') -Value ("path = " + (Join-Path $PWD 'args.exe'))
+}
 
 function Init($exe, $label, $arg, $check) {
   & $exe init $arg 2>&1 | ForEach-Object { Write-Host "    $_" }
@@ -23,6 +38,10 @@ function Probe($name, $suffix) {
   Write-Host "=== $name ($dirName)"
   Write-Host "  getArgs of a fresh GHC program:"
   ./args.exe $suffix "$dir\x" | ForEach-Object { Write-Host "    $_" }
+  if ($argsShim) {
+    Write-Host "  getArgs of the same program behind a copy of ghcup's shim:"
+    & $argsShim $suffix "$dir\x" | ForEach-Object { Write-Host "    $_" }
+  }
   foreach ($pair in @(@('PATH ghc-pkg', $shim), @('GHC bin ghc-pkg', $real))) {
     $label = $pair[0]; $exe = $pair[1]
     Init $exe "$label, absolute path" (Join-Path $dir "$($label -replace ' ','-')-abs.db") (Join-Path $dir "$($label -replace ' ','-')-abs.db")

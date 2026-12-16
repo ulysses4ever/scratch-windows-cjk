@@ -1,0 +1,28 @@
+name: probe
+on: [push, workflow_dispatch]
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        ghc: ['9.8.4', '9.14.1']
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ matrix.ghc }}
+      - name: Environment
+        run: |
+          ghc --version
+          ghc-pkg --version
+          $cp = Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage
+          "ANSI code page $($cp.ACP), OEM code page $($cp.OEMCP)"
+          chcp
+      - name: Build the argument printer
+        run: ghc -O0 -o args.exe Args.hs
+      - name: Probe
+        run: ./probe.ps1

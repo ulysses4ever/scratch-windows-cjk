@@ -1,0 +1,50 @@
+name: ar-test
+on:
+  push:
+    paths: ['.github/workflows/ar-test.yml']
+  workflow_dispatch:
+jobs:
+  ar-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ['with the fix', 'test only']
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ulysses4ever/cabal
+          ref: windows/ar-rsp-utf8
+          fetch-depth: 2
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: latest
+      - name: Drop the fix, keep the test
+        if: matrix.variant == 'test only'
+        shell: pwsh
+        run: |
+          git checkout HEAD~1 -- Cabal/src
+          git status --short
+      - name: Build cabal and the test runner
+        shell: pwsh
+        run: |
+          git log -1 --format='%h %s'
+          cabal update
+          cabal build -j cabal-install:exe:cabal cabal-testsuite:exe:cabal-tests
+      - name: Run the test from MSYS2 bash, as Validate does
+        shell: C:/msys64/usr/bin/bash.exe -e {0}
+        run: |
+          cabal=$(cabal list-bin cabal-install:exe:cabal | tr -d '\r')
+          runner=$(cabal list-bin cabal-testsuite:exe:cabal-tests | tr -d '\r')
+          "$runner" --builddir="$PWD/dist-newstyle" --with-cabal="$cabal" cabal-testsuite/PackageTests/NewBuild/ArResponseFileEncoding/cabal.test.hs 2>&1 | tail -40 || true
+      - name: Run the test from PowerShell under code page 65001
+        shell: pwsh
+        run: |
+          chcp 65001
+          $cabal = (cabal list-bin cabal-install:exe:cabal).Trim()
+          $runner = (cabal list-bin cabal-testsuite:exe:cabal-tests).Trim()
+          & $runner --builddir="$PWD\dist-newstyle" --with-cabal="$cabal" cabal-testsuite\PackageTests\NewBuild\ArResponseFileEncoding\cabal.test.hs *>&1 | Select-Object -Last 40 | ForEach-Object { Write-Host "    $_" }
+          Write-Host "exit=$LASTEXITCODE"
+          exit 0

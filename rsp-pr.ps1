@@ -29,7 +29,7 @@ foreach ($kind in @('lib', 'exe')) {
     foreach ($pair in @(@('versioned', "$bin\ghc-$ver.exe"), @('wrapper', "$bin\ghc.exe"))) {
       $out = & "$env:GITHUB_WORKSPACE\$d\cabal.exe" build all -w $pair[1] --builddir (Join-Path $root "dist-$kind-$d-$($pair[0])") 2>&1
       $code = $LASTEXITCODE
-      $out | Where-Object { $_ -match 'rsp|rror|Can.t find|Compiling|Linking|exception' } | Select-Object -Last 4 | ForEach-Object { Write-Host "      $_" }
+      $out | Where-Object { "$_".Trim() -and "$_" -notmatch 'called at|HasCallStack|debug build|^Resolving|^Build profile|^In order| - p-0' } | Select-Object -Last 7 | ForEach-Object { Write-Host "      $_" }
       Write-Host "  [$kind] cabal from $d, $($pair[0]) GHC ${ver}: exit=$code"
     }
   }

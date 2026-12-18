@@ -18,6 +18,7 @@ jobs:
           ref: windows/ar-rsp-utf8
           fetch-depth: 2
       - uses: haskell-actions/setup@v2
+        id: setup
         with:
           ghc-version: '9.10.3'
           cabal-version: latest
@@ -35,12 +36,25 @@ jobs:
           cabal build -j cabal-install:exe:cabal cabal-testsuite:exe:cabal-tests
       - name: Run the test from MSYS2 bash, as Validate does
         shell: C:/msys64/usr/bin/bash.exe -e {0}
+        timeout-minutes: 15
+        env:
+          GHC_EXE: ${{ steps.setup.outputs.ghc-exe }}
         run: |
+          cmd //c chcp
           cabal=$(cabal list-bin cabal-install:exe:cabal | tr -d '\r')
           runner=$(cabal list-bin cabal-testsuite:exe:cabal-tests | tr -d '\r')
-          "$runner" --builddir="$PWD/dist-newstyle" --with-cabal="$cabal" cabal-testsuite/PackageTests/NewBuild/ArResponseFileEncoding/cabal.test.hs 2>&1 | tail -40 || true
+          echo "cabal: $cabal"
+          echo "runner: $runner"
+          echo "ghc: $GHC_EXE"
+          top=$PWD
+          cd cabal-testsuite
+          rc=0
+          timeout 600 "$runner" --builddir="$top/dist-newstyle" --with-cabal="$cabal" --with-ghc="$GHC_EXE" --intree-cabal-lib="$top" --test-tmp="$top/testdb" PackageTests/NewBuild/ArResponseFileEncoding/cabal.test.hs > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+          echo "runner exit=$rc"
+          grep -a -v -E 'called at|HasCallStack' "$RUNNER_TEMP/test.log" | tail -45
       - name: Run the test from PowerShell under code page 65001
         shell: pwsh
+        timeout-minutes: 15
         run: |
           chcp 65001
           $cabal = (cabal list-bin cabal-install:exe:cabal).Trim()

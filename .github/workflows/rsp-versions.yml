@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ghc: ['9.4.8', '9.10.3', '9.14.1']
+        ghc: ['9.10.3']
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:

@@ -1,7 +1,8 @@
-# In which encoding does GHC read a response file on Windows?
-# A helper writes the file the way Cabal does, in the locale encoding or in
-# UTF-8, and GHC is asked to compile the module the file names. The strings
-# are built from code points so that no file encoding matters.
+# In which encoding do GHC and the ar it ships read a response file on
+# Windows? A helper writes the file the way Cabal does, in the locale encoding
+# or in UTF-8. GHC is asked to compile the module the file names, and ar to
+# archive the object file it names. The strings are built from code points so
+# that no file encoding matters.
 $ErrorActionPreference = 'Continue'
 $cjk = [string][char]0x6587 + [char]0x6863
 $lat = [string][char]0x00E9
@@ -11,7 +12,9 @@ $base = Join-Path $env:RUNNER_TEMP 'rsp'
 New-Item -ItemType Directory -Force -Path $base | Out-Null
 $tool = Join-Path $base 'rsptool.exe'
 & $ghc -O0 -v0 -outputdir (Join-Path $base 'o') -o $tool RspTool.hs
-Write-Host "GHC $ver ($ghc)"
+$ar = ''
+if ((& $ghc --info | Out-String) -match '"ar command","([^"]+)"') { $ar = $Matches[1] -replace '\\\\', '\' }
+Write-Host "GHC $ver ($ghc), ar $ar"
 
 foreach ($cp in @(1252, 65001)) {
   chcp $cp | Out-Null
@@ -26,7 +29,7 @@ foreach ($cp in @(1252, 65001)) {
     Write-Host "  [$name] path on the command line: ghc exit=$LASTEXITCODE"
     foreach ($enc in @('locale', 'utf8')) {
       $rsp = Join-Path $base "$name-$cp-$enc.rsp"
-      & $tool write $enc $rsp $src 2>&1 | ForEach-Object { Write-Host "      $_" }
+      & $tool write $enc $rsp '-fno-code' $src 2>&1 | Select-Object -First 1 | ForEach-Object { Write-Host "      $_" }
       if ($LASTEXITCODE -ne 0) {
         Write-Host "  [$name] response file in ${enc}: could not be written"
         continue
@@ -34,6 +37,18 @@ foreach ($cp in @(1252, 65001)) {
       $hex = ([System.IO.File]::ReadAllBytes($rsp) | Where-Object { $_ -ge 128 } | ForEach-Object { $_.ToString('x2') }) -join ' '
       & $ghc -v0 "@$rsp" 2>&1 | Select-Object -Last 4 | ForEach-Object { Write-Host "      $_" }
       Write-Host "  [$name] response file in $enc (non-ASCII bytes: $hex): ghc exit=$LASTEXITCODE"
+    }
+    & $ghc -c -v0 -outputdir $dir $src
+    $obj = (Join-Path $dir 'Lib.o') -replace '\\', '/'
+    foreach ($enc in @('locale', 'utf8')) {
+      $rsp = Join-Path $base "ar-$name-$cp-$enc.rsp"
+      & $tool write $enc $rsp $obj 2>&1 | Select-Object -First 1 | ForEach-Object { Write-Host "      $_" }
+      if ($LASTEXITCODE -ne 0) {
+        Write-Host "  [$name] ar's response file in ${enc}: could not be written"
+        continue
+      }
+      & $ar -r (Join-Path $base "ar-$name-$cp-$enc.a") "@$rsp" 2>&1 | Select-Object -Last 3 | ForEach-Object { Write-Host "      $_" }
+      Write-Host "  [$name] ar's response file in ${enc}: ar exit=$LASTEXITCODE"
     }
   }
 }

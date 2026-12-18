@@ -1,0 +1,25 @@
+name: rsp-noar
+on:
+  push:
+    paths: ['rsp-noar.ps1', '.github/workflows/rsp-noar.yml']
+  workflow_dispatch:
+jobs:
+  rsp-noar:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+      - name: Download cabal-install built from the pull request and from its base commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50153685760 -R haskell/cabal -n cabal-Windows-x86_64 -D pr
+          gh run download 49839341929 -R haskell/cabal -n cabal-Windows-x86_64 -D base
+      - name: Build without ar's response file under code page 1252
+        run: ./rsp-noar.ps1

@@ -1,0 +1,30 @@
+name: rsp
+on:
+  push:
+    paths: ['rsp-probe.ps1', 'rsp-cabal.ps1', 'RspTool.hs', '.github/workflows/rsp.yml']
+  workflow_dispatch:
+jobs:
+  rsp:
+    strategy:
+      fail-fast: false
+      matrix:
+        ghc: ['9.4.8', '9.10.3', '9.14.1']
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: ${{ matrix.ghc }}
+      - name: Environment
+        run: |
+          $cp = Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage
+          "ANSI code page $($cp.ACP), OEM code page $($cp.OEMCP)"
+          chcp
+      - name: GHC reading a response file
+        run: ./rsp-probe.ps1
+      - name: cabal-install 3.14 and 3.16 in a CJK directory
+        run: ./rsp-cabal.ps1

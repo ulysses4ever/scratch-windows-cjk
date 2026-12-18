@@ -29,8 +29,10 @@ foreach ($cp in @(1252, 65001)) {
     Write-Host "  [$name] path on the command line: ghc exit=$LASTEXITCODE"
     foreach ($enc in @('locale', 'utf8')) {
       $rsp = Join-Path $base "$name-$cp-$enc.rsp"
-      & $tool write $enc $rsp '-fno-code' $src 2>&1 | Select-Object -First 1 | ForEach-Object { Write-Host "      $_" }
-      if ($LASTEXITCODE -ne 0) {
+      $out = & $tool write $enc $rsp '-fno-code' $src 2>&1
+      $written = $LASTEXITCODE
+      $out | Select-Object -First 1 | ForEach-Object { Write-Host "      $_" }
+      if ($written -ne 0) {
         Write-Host "  [$name] response file in ${enc}: could not be written"
         continue
       }
@@ -42,8 +44,10 @@ foreach ($cp in @(1252, 65001)) {
     $obj = (Join-Path $dir 'Lib.o') -replace '\\', '/'
     foreach ($enc in @('locale', 'utf8')) {
       $rsp = Join-Path $base "ar-$name-$cp-$enc.rsp"
-      & $tool write $enc $rsp $obj 2>&1 | Select-Object -First 1 | ForEach-Object { Write-Host "      $_" }
-      if ($LASTEXITCODE -ne 0) {
+      $out = & $tool write $enc $rsp $obj 2>&1
+      $written = $LASTEXITCODE
+      $out | Select-Object -First 1 | ForEach-Object { Write-Host "      $_" }
+      if ($written -ne 0) {
         Write-Host "  [$name] ar's response file in ${enc}: could not be written"
         continue
       }

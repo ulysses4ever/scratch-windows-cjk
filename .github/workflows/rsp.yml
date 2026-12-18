@@ -26,5 +26,5 @@ jobs:
           chcp
       - name: GHC reading a response file
         run: ./rsp-probe.ps1
-      - name: cabal-install 3.14 and 3.16 in a CJK directory
+      - name: cabal-install 3.14 and 3.16 in directories with non-ASCII characters
         run: ./rsp-cabal.ps1

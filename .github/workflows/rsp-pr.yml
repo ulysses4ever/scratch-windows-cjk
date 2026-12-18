@@ -1,0 +1,26 @@
+name: rsp-pr
+on:
+  push:
+    paths: ['rsp-pr.ps1', '.github/workflows/rsp-pr.yml']
+  workflow_dispatch:
+jobs:
+  rsp-pr:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+      - name: Download cabal-install built from the pull request and from its base commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50153685760 -R haskell/cabal -n cabal-Windows-x86_64 -D pr
+          gh run download 49839341929 -R haskell/cabal -n cabal-Windows-x86_64 -D base
+          Get-ChildItem pr, base | ForEach-Object { "$($_.FullName) $($_.Length)" }
+      - name: Build in a CJK directory under code page 1252
+        run: ./rsp-pr.ps1

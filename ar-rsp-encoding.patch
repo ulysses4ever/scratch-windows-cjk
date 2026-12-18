@@ -1,0 +1,96 @@
+diff --git a/Cabal/src/Distribution/Simple/Program/Ar.hs b/Cabal/src/Distribution/Simple/Program/Ar.hs
+index eee714d85..3c9f14c06 100644
+--- a/Cabal/src/Distribution/Simple/Program/Ar.hs
++++ b/Cabal/src/Distribution/Simple/Program/Ar.hs
+@@ -29,7 +29,8 @@ import Distribution.Simple.Program
+   , requireProgram
+   )
+ import Distribution.Simple.Program.ResponseFile
+-  ( withResponseFile
++  ( toolchainResponseFileEncoding
++  , withResponseFile
+   )
+ import Distribution.Simple.Program.Run
+   ( multiStageProgramInvocation
+@@ -150,8 +151,10 @@ createArLibArchive verbosity lbi targetPath files = do
+                 (initial, middle, final)
+                 (map getSymbolicPath files)
+           ]
+-      else withResponseFile verbosity defaultTempFileOptions "ar.rsp" Nothing (map getSymbolicPath files) $
+-        \path -> runProgramInvocation verbosity $ invokeWithResponseFile path
++      else do
++        encoding <- toolchainResponseFileEncoding (compiler lbi)
++        withResponseFile verbosity defaultTempFileOptions "ar.rsp" encoding (map getSymbolicPath files) $
++          \path -> runProgramInvocation verbosity $ invokeWithResponseFile path
+ 
+     unless
+       ( hostArch == Arm -- See #1537
+diff --git a/Cabal/src/Distribution/Simple/Program/Ld.hs b/Cabal/src/Distribution/Simple/Program/Ld.hs
+index f7c07ac0b..2f24e923e 100644
+--- a/Cabal/src/Distribution/Simple/Program/Ld.hs
++++ b/Cabal/src/Distribution/Simple/Program/Ld.hs
+@@ -21,7 +21,8 @@ import Distribution.Simple.Flag
+   )
+ import Distribution.Simple.LocalBuildInfo (LocalBuildInfo (..), mbWorkDirLBI)
+ import Distribution.Simple.Program.ResponseFile
+-  ( withResponseFile
++  ( toolchainResponseFileEncoding
++  , withResponseFile
+   )
+ import Distribution.Simple.Program.Run
+   ( ProgramInvocation
+@@ -100,7 +101,9 @@ combineObjectFiles verbosity lbi ldProg target files = do
+ 
+   if oldVersionManualOverride || responseArgumentsNotSupported
+     then run $ multiStageProgramInvocation simple (initial, middle, final) (map getSymbolicPath files)
+-    else withResponseFile verbosity defaultTempFileOptions "ld.rsp" Nothing (map getSymbolicPath files) $
+-      \path -> runProgramInvocation verbosity $ invokeWithResponseFile path
++    else do
++      encoding <- toolchainResponseFileEncoding (compiler lbi)
++      withResponseFile verbosity defaultTempFileOptions "ld.rsp" encoding (map getSymbolicPath files) $
++        \path -> runProgramInvocation verbosity $ invokeWithResponseFile path
+   where
+     tmpfile = target <.> "tmp" -- perhaps should use a proper temp file
+diff --git a/Cabal/src/Distribution/Simple/Program/ResponseFile.hs b/Cabal/src/Distribution/Simple/Program/ResponseFile.hs
+index 7a963b3d1..8fa378108 100644
+--- a/Cabal/src/Distribution/Simple/Program/ResponseFile.hs
++++ b/Cabal/src/Distribution/Simple/Program/ResponseFile.hs
+@@ -7,15 +7,36 @@
+ --
+ -- Maintainer  :  cabal-devel@haskell.org
+ -- Created     :  23 July 2017
+-module Distribution.Simple.Program.ResponseFile (withResponseFile) where
++module Distribution.Simple.Program.ResponseFile
++  ( withResponseFile
++  , toolchainResponseFileEncoding
++  ) where
+ 
+-import System.IO (TextEncoding, hClose, hPutStr, hSetEncoding)
++import GHC.IO.Encoding (getFileSystemEncoding)
++import System.IO (TextEncoding, hClose, hPutStr, hSetEncoding, utf8)
+ import Prelude ()
+ 
+ import Distribution.Compat.Prelude
++import Distribution.Compiler (CompilerFlavor (GHC))
++import Distribution.Simple.Compiler (Compiler, compilerCompatVersion)
+ import Distribution.Simple.Utils (TempFileOptions, debug, withTempFileEx)
++import Distribution.System (OS (Windows), buildOS)
+ import Distribution.Utils.Path
+ import Distribution.Verbosity
++import Distribution.Version (mkVersion)
++
++-- | The encoding that the @ar@ and @ld@ of a GHC toolchain read a response
++-- file in.
++--
++-- The LLVM tools that GHC ships on Windows since 9.4 read UTF-8, whatever the
++-- code page is. Elsewhere the tools take the bytes of the file as they are,
++-- and the file system encoding is the one that turns a file name back into
++-- the bytes it has on disk. 'Nothing' stands for the locale encoding.
++toolchainResponseFileEncoding :: Compiler -> IO (Maybe TextEncoding)
++toolchainResponseFileEncoding comp
++  | buildOS /= Windows = Just <$> getFileSystemEncoding
++  | compilerCompatVersion GHC comp >= Just (mkVersion [9, 4]) = pure (Just utf8)
++  | otherwise = pure Nothing
+ 
+ withResponseFile
+   :: Verbosity

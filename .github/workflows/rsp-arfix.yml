@@ -1,0 +1,42 @@
+name: rsp-arfix
+on:
+  push:
+    paths: ['rsp-arfix.ps1', 'ar-rsp-encoding.patch', '.github/workflows/rsp-arfix.yml']
+  workflow_dispatch:
+jobs:
+  rsp-arfix:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: scratch
+      - uses: actions/checkout@v4
+        with:
+          repository: haskell/cabal
+          ref: 9d389fd0a
+          path: cabal
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: latest
+      - name: Apply the patch to the pull request's head and build cabal-install
+        working-directory: cabal
+        run: |
+          git log -1 --format='haskell/cabal %h %s'
+          git apply --stat ..\scratch\ar-rsp-encoding.patch
+          git apply ..\scratch\ar-rsp-encoding.patch
+          cabal update
+          cabal build -j cabal-install:exe:cabal
+          "ARFIX_CABAL=$((cabal list-bin cabal-install:exe:cabal).Trim())" >> $env:GITHUB_ENV
+      - name: Download cabal-install built from the pull request and from its base commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50153685760 -R haskell/cabal -n cabal-Windows-x86_64 -D pr
+          gh run download 49839341929 -R haskell/cabal -n cabal-Windows-x86_64 -D base
+      - name: Build under code pages 1252 and 65001
+        run: scratch\rsp-arfix.ps1

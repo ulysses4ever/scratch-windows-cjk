@@ -49,16 +49,8 @@ jobs:
           top=$PWD
           cd cabal-testsuite
           rc=0
-          timeout 600 "$runner" --builddir="$top/dist-newstyle" --with-cabal="$cabal" --with-ghc="$GHC_EXE" --intree-cabal-lib="$top" --test-tmp="$top/testdb" PackageTests/NewBuild/ArResponseFileEncoding/cabal.test.hs > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+          /usr/bin/timeout 600 "$runner" --builddir="$top/dist-newstyle" --with-cabal="$cabal" --with-ghc="$GHC_EXE" --intree-cabal-lib="$top" --test-tmp="$top/testdb" PackageTests/NewBuild/ArResponseFileEncoding/cabal.test.hs > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
           echo "runner exit=$rc"
-          grep -a -v -E 'called at|HasCallStack' "$RUNNER_TEMP/test.log" | tail -45
-      - name: Run the test from PowerShell under code page 65001
-        shell: pwsh
-        timeout-minutes: 15
-        run: |
-          chcp 65001
-          $cabal = (cabal list-bin cabal-install:exe:cabal).Trim()
-          $runner = (cabal list-bin cabal-testsuite:exe:cabal-tests).Trim()
-          & $runner --builddir="$PWD\dist-newstyle" --with-cabal="$cabal" cabal-testsuite\PackageTests\NewBuild\ArResponseFileEncoding\cabal.test.hs *>&1 | Select-Object -Last 40 | ForEach-Object { Write-Host "    $_" }
-          Write-Host "exit=$LASTEXITCODE"
-          exit 0
+          grep -a -v -E 'called at|HasCallStack' "$RUNNER_TEMP/test.log" | tail -80
+          echo "== processes still running:"
+          ps -W | grep -i -E 'cabal|ghc|ar|runghc|ld' | head -20 || true

@@ -11,6 +11,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - name: Keep line endings as they are in the repositories
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           path: scratch
@@ -29,6 +31,8 @@ jobs:
           git log -1 --format='haskell/cabal %h %s'
           git apply --stat ..\scratch\ar-rsp-encoding.patch
           git apply ..\scratch\ar-rsp-encoding.patch
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git diff --stat
           cabal update
           cabal build -j cabal-install:exe:cabal
           "ARFIX_CABAL=$((cabal list-bin cabal-install:exe:cabal).Trim())" >> $env:GITHUB_ENV
